@@ -10,3 +10,9 @@ fixtures:
     powershell:
       repo: "puppetlabs/powershell"
       ref: "5.2.0"
+    archive:
+      repo: "puppet/archive"
+      ref: "6.1.2"
+    yumrepo_core:
+      repo: "puppetlabs/yumrepo_core"
+      ref: "1.2.0"

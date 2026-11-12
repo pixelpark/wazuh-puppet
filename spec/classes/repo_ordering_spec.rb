@@ -6,9 +6,9 @@ require 'spec_helper'
 components = {
   'wazuh::agent'        => { package: 'wazuh-agent',     params: { wazuh_register_endpoint: 'manager', wazuh_reporting_endpoint: 'manager' } },
   'wazuh::manager'      => { package: 'wazuh-manager',   params: {} },
-  'wazuh::indexer'      => { package: 'wazuh-indexer',   params: {} },
-  'wazuh::dashboard'    => { package: 'wazuh-dashboard', params: {} },
-  'wazuh::filebeat_oss' => { package: 'filebeat',        params: {} },
+  'wazuh::indexer'      => { package: 'wazuh-indexer',   params: {}, certificate_setup: true },
+  'wazuh::dashboard'    => { package: 'wazuh-dashboard', params: {}, certificate_setup: true },
+  'wazuh::filebeat_oss' => { package: 'filebeat',        params: {}, certificate_setup: true },
 }
 
 supported_os = [
@@ -32,12 +32,19 @@ components.each do |component, data|
   describe component do
     let(:params) { data[:params] }
 
+    certificate_setup = <<~PUPPET if data[:certificate_setup]
+      exec { 'Create Wazuh Certificates':
+        command     => '/bin/true',
+        refreshonly => true,
+      }
+    PUPPET
+
     on_supported_os(supported_os: supported_os).each do |os, os_facts|
       context "on #{os}" do
         let(:facts) { os_facts.merge(concat_basedir: '/dummy') }
 
         context 'with wazuh::repo declared before' do
-          let(:pre_condition) { "class { 'wazuh::repo': }" }
+          let(:pre_condition) { [certificate_setup, "class { 'wazuh::repo': }"].compact }
 
           it { is_expected.to compile.with_all_deps }
           it { is_expected.to contain_package(data[:package]) }
@@ -54,6 +61,7 @@ components.each do |component, data|
         end
 
         context 'with wazuh::repo declared after' do
+          let(:pre_condition) { certificate_setup }
           let(:post_condition) { "class { 'wazuh::repo': }" }
 
           it { is_expected.to compile.with_all_deps }
@@ -67,6 +75,8 @@ components.each do |component, data|
         end
 
         context 'without wazuh::repo' do
+          let(:pre_condition) { certificate_setup }
+
           it { is_expected.to compile.with_all_deps }
           it { is_expected.to contain_package(data[:package]) }
           it { is_expected.not_to contain_exec('apt-update') }
